@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Magnetic Field — Straight Wire</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #07091a; overflow: hidden; font-family: 'Courier New', monospace; color: #ccd; }
+
+    /* ── Side panel ── */
+    #panel {
+      position: absolute; top: 0; right: 0;
+      width: 290px; height: 100vh;
+      background: rgba(10,13,35,0.92);
+      border-left: 1px solid #1a2040;
+      padding: 22px 18px;
+      display: flex; flex-direction: column; gap: 18px;
+      overflow-y: auto;
+    }
+    #panel h2 { color: #00e5cc; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+    #panel p  { font-size: 12px; line-height: 1.75; color: #8899bb; }
+    .rule-box {
+      background: #0d1030;
+      border: 1px solid #1e2a55;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 12px; line-height: 1.8; color: #aabbdd;
+    }
+    .rule-box b { color: #ffcc44; }
+    .answer-box {
+      background: #0a1f0a;
+      border: 1px solid #1a4a1a;
+      border-radius: 6px;
+      padding: 14px;
+      font-size: 13px; line-height: 1.8;
+    }
+    .answer-box .letter { font-size: 22px; font-weight: bold; color: #44ff88; }
+    .answer-box .label  { color: #88ddaa; font-size: 13px; }
+    .answer-box p { color: #668866; font-size: 11.5px; margin-top: 6px; }
+    .divider { border: none; border-top: 1px solid #1a2040; }
+    #controls { font-size: 11px; color: #445566; line-height: 2; }
+
+    /* ── Toggle button ── */
+    #toggle-rhr {
+      background: #112244;
+      border: 1px solid #2244aa;
+      color: #7ab4ff;
+      border-radius: 5px;
+      padding: 7px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #toggle-rhr:hover { background: #1a3366; }
+
+    /* ── Top-left label ── */
+    #topleft {
+      position: absolute; top: 16px; left: 16px;
+      font-size: 13px; color: #7ab4ff; line-height: 2;
+      pointer-events: none;
+    }
+    #topleft b { color: #00e5cc; font-size: 15px; }
+  </style>
+</head>
+<body>
+
+<div id="topleft">
+  <b>Straight Wire — Magnetic Field</b><br>
+  <span style="color:#555">Left-drag</span> Rotate &nbsp;
+  <span style="color:#555">Scroll</span> Zoom
+</div>
+
+<!-- Side panel -->
+<div id="panel">
+  <h2>Question 6</h2>
+  <p>A wire carries current <b style="color:#ffaa33">I →</b> to the right.<br>
+     What is the direction of <b style="color:#4488ff">B</b> at point <b style="color:#ff5577">A</b> (above the wire)?</p>
+
+  <hr class="divider"/>
+
+  <h2>Right-Hand Rule</h2>
+  <div class="rule-box">
+    <b>1.</b> Point your thumb in the direction of current <b>(→ right)</b><br>
+    <b>2.</b> Your fingers curl around the wire<br>
+    <b>3.</b> Above the wire, fingers point <b style="color:#00e5cc">out of the page</b>
+  </div>
+
+  <button id="toggle-rhr">Show / Hide field rings</button>
+
+  <hr class="divider"/>
+
+  <h2>Answer</h2>
+  <div class="answer-box">
+    <span class="letter">(A)</span>
+    <span class="label"> &nbsp;Out of the page</span>
+    <p>At point A directly above the wire, the circular B field is directed toward the viewer — represented by the <b style="color:#00e5cc">⊙ dot</b> symbol.</p>
+  </div>
+
+  <hr class="divider"/>
+
+  <h2>Symbol reminder</h2>
+  <div class="rule-box">
+    <b style="color:#00e5cc">⊙</b> &nbsp;Out of page (arrow tip coming at you)<br>
+    <b style="color:#ff5577">⊗</b> &nbsp;Into page &nbsp;(arrow tail going away)
+  </div>
+
+  <hr class="divider"/>
+  <div id="controls">
+    Rotate the scene to see how the<br>
+    circular field lines wrap around the wire.
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Renderer ──────────────────────────────────────────────────────────────────
+const W = innerWidth - 290;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(W, innerHeight);
+renderer.setClearColor(0x07091a);
+document.body.insertBefore(renderer.domElement, document.getElementById('panel'));
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, W / innerHeight, 0.01, 200);
+camera.position.set(0, 5, 9);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 0, 0);
+
+// ── Lighting ──────────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x304060, 4));
+const dLight = new THREE.DirectionalLight(0xffffff, 2);
+dLight.position.set(4, 8, 6);
+scene.add(dLight);
+
+// ── Grid (subtle floor) ───────────────────────────────────────────────────────
+const grid = new THREE.GridHelper(18, 20, 0x0d1530, 0x0d1530);
+grid.position.y = -3;
+scene.add(grid);
+
+// ── Wire (tube along X axis) ──────────────────────────────────────────────────
+const WIRE_LEN = 8;
+
+const wireCurve = new THREE.LineCurve3(
+  new THREE.Vector3(-WIRE_LEN / 2, 0, 0),
+  new THREE.Vector3( WIRE_LEN / 2, 0, 0)
+);
+const wireTube = new THREE.TubeGeometry(wireCurve, 2, 0.07, 12, false);
+scene.add(new THREE.Mesh(wireTube,
+  new THREE.MeshStandardMaterial({ color: 0xcc6600, metalness: 0.9, roughness: 0.25 })
+));
+
+// Current arrow along wire
+scene.add(new THREE.ArrowHelper(
+  new THREE.Vector3(1, 0, 0),
+  new THREE.Vector3(1, 0, 0),
+  2.4, 0xffaa33, 0.35, 0.2
+));
+// "I" label proxy: small sphere at arrow tip
+const iSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.08, 8, 8),
+  new THREE.MeshBasicMaterial({ color: 0xffaa33 })
+);
+iSphere.position.set(3.8, 0, 0);
+scene.add(iSphere);
+
+// ── Circular B-field rings ────────────────────────────────────────────────────
+const ringGroup = new THREE.Group();
+scene.add(ringGroup);
+
+const ringXPositions = [-3, -1.5, 0, 1.5, 3];
+const ringRadius     = [1.1, 1.6, 2.0, 1.6, 1.1]; // vary slightly for aesthetics
+const N_RING_PTS     = 128;
+
+for (let ri = 0; ri < ringXPositions.length; ri++) {
+  const xPos = ringXPositions[ri];
+  const rr   = 1.5;
+
+  // Build ring in the YZ plane (perpendicular to wire = X axis)
+  const pts = [];
+  for (let i = 0; i <= N_RING_PTS; i++) {
+    const angle = (i / N_RING_PTS) * 2 * Math.PI;
+    // Right-hand rule: current in +X, B circles CCW when viewed from +X
+    // In YZ plane: starts at +Y, goes toward -Z (into page on right side, out of page on left)
+    pts.push(new THREE.Vector3(
+      xPos,
+      rr * Math.cos(angle),   // Y
+      rr * Math.sin(angle)    // Z  (CCW in YZ when viewed from +X)
+    ));
+  }
+
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const hue = 0.58 + ri * 0.03;
+  const mat = new THREE.LineBasicMaterial({
+    color: new THREE.Color().setHSL(hue, 1.0, 0.55),
+  });
+  ringGroup.add(new THREE.Line(geo, mat));
+
+  // Direction arrows on each ring (every ~45°)
+  for (let a = 0; a < 8; a++) {
+    const angle   = (a / 8) * 2 * Math.PI;
+    const angleNx = angle + 0.12;
+
+    const from = new THREE.Vector3(xPos, rr * Math.cos(angle),   rr * Math.sin(angle));
+    const to   = new THREE.Vector3(xPos, rr * Math.cos(angleNx), rr * Math.sin(angleNx));
+    const dir  = to.clone().sub(from).normalize();
+
+    const arrow = new THREE.ArrowHelper(dir, from, 0.001, 0x4488ff, 0.18, 0.12);
+    ringGroup.add(arrow);
+  }
+}
+
+// ── Point A marker ────────────────────────────────────────────────────────────
+const A_POS = new THREE.Vector3(0, 1.8, 0);  // directly above wire, at x=0
+
+// Sphere for point A
+const aSphere = new THREE.Mesh(
+  new THREE.SphereGeometry(0.12, 16, 16),
+  new THREE.MeshBasicMaterial({ color: 0xff4466 })
+);
+aSphere.position.copy(A_POS);
+scene.add(aSphere);
+
+// Dashed vertical line from wire to A (using points)
+{
+  const dashPts = [];
+  for (let i = 0; i <= 20; i++) {
+    if (i % 2 === 0) {
+      dashPts.push(new THREE.Vector3(0, i * (1.8 / 20), 0));
+      dashPts.push(new THREE.Vector3(0, (i + 0.8) * (1.8 / 20), 0));
+    }
+  }
+  scene.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(dashPts),
+    new THREE.LineDashedMaterial({ color: 0xff4466, dashSize: 0.1, gapSize: 0.08 })
+  ));
+}
+
+// ── B arrow at point A (out of page = +Z direction) ───────────────────────────
+// "Out of page" in the scene means +Z (toward the viewer in default view)
+const B_arrow = new THREE.ArrowHelper(
+  new THREE.Vector3(0, 0, 1),   // +Z = out of page
+  A_POS.clone().add(new THREE.Vector3(0, 0, -0.1)),
+  1.2, 0x00e5cc, 0.32, 0.18
+);
+scene.add(B_arrow);
+
+// Circular disk behind the arrow tip to mimic ⊙ symbol
+const diskGeo = new THREE.CircleGeometry(0.22, 32);
+const diskMat = new THREE.MeshBasicMaterial({ color: 0x00e5cc, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+const disk    = new THREE.Mesh(diskGeo, diskMat);
+disk.position.copy(A_POS.clone().add(new THREE.Vector3(0, 0, 1.1)));
+scene.add(disk);
+
+// ── "A" label (billboard sprite) ─────────────────────────────────────────────
+function makeTextSprite(text, color = '#ffffff', size = 64) {
+  const canvas  = document.createElement('canvas');
+  canvas.width  = size * 2;
+  canvas.height = size * 2;
+  const ctx     = canvas.getContext('2d');
+  ctx.font      = `bold ${size}px Arial`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+  const sp  = new THREE.Sprite(mat);
+  sp.scale.set(0.7, 0.7, 1);
+  return sp;
+}
+
+const labelA = makeTextSprite('A', '#ff4466');
+labelA.position.copy(A_POS.clone().add(new THREE.Vector3(-0.45, 0.1, 0)));
+scene.add(labelA);
+
+const labelB = makeTextSprite('B', '#00e5cc');
+labelB.position.copy(A_POS.clone().add(new THREE.Vector3(0.35, 0, 1.5)));
+scene.add(labelB);
+
+const labelI = makeTextSprite('I', '#ffaa33');
+labelI.position.set(4.3, 0.4, 0);
+scene.add(labelI);
+
+// ── Toggle rings ──────────────────────────────────────────────────────────────
+document.getElementById('toggle-rhr').addEventListener('click', () => {
+  ringGroup.visible = !ringGroup.visible;
+});
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  const w = innerWidth - 290;
+  camera.aspect = w / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, innerHeight);
+});
+
+// ── Render loop ───────────────────────────────────────────────────────────────
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>
