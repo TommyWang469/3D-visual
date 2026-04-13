@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Solenoid — Magnetic Field Lines</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #07091a; overflow: hidden; font-family: 'Courier New', monospace; }
+
+    /* ── Loading overlay ── */
+    #overlay {
+      position: absolute; inset: 0;
+      background: rgba(7,9,26,0.92);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #00e5cc; font-size: 17px; z-index: 20;
+    }
+    #bar-wrap {
+      width: 280px; height: 7px;
+      background: #1a1d36; border-radius: 4px;
+      margin-top: 18px; overflow: hidden;
+    }
+    #bar {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, #0055ff, #00e5cc);
+      transition: width 0.08s;
+    }
+    #pct { margin-top: 9px; font-size: 12px; color: #556; }
+
+    /* ── HUD ── */
+    #hud {
+      position: absolute; top: 18px; left: 18px;
+      color: #7ab4ff; font-size: 12.5px; line-height: 2;
+      display: none; pointer-events: none;
+    }
+    #hud b { color: #00e5cc; font-size: 14px; }
+
+    /* ── Legend ── */
+    #legend {
+      position: absolute; bottom: 18px; right: 18px;
+      font-size: 11.5px; line-height: 2; display: none;
+      color: #8899aa; text-align: right;
+    }
+    #legend span { font-size: 16px; vertical-align: middle; }
+
+    /* ── Physics label ── */
+    #physics {
+      position: absolute; bottom: 18px; left: 18px;
+      font-size: 11.5px; line-height: 2; display: none;
+      color: #556688;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading screen -->
+<div id="overlay">
+  <div>⚙ Computing magnetic field…</div>
+  <div id="bar-wrap"><div id="bar"></div></div>
+  <div id="pct">0 %</div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <b>Solenoid — Magnetic Field Lines</b><br>
+  Radius R = 1.0 m &nbsp;|&nbsp; Length L = 4.0 m &nbsp;|&nbsp; Turns N = 14<br><br>
+  <span style="color:#aaa">Left-drag</span> &nbsp;Rotate<br>
+  <span style="color:#aaa">Scroll &nbsp;&nbsp;</span> Zoom<br>
+  <span style="color:#aaa">Right-drag</span> Pan
+</div>
+
+<!-- Legend -->
+<div id="legend">
+  <span style="color:#4488ff">━</span> Interior field lines (strong, uniform)<br>
+  <span style="color:#ff7733">━</span> Exterior field lines (weak, curved)<br>
+  <span style="color:#00e5cc">→</span> Magnetic axis (N-pole direction)
+</div>
+
+<!-- Physics note -->
+<div id="physics">
+  Field computed via Biot–Savart law<br>
+  Lines traced with RK-4 integration
+</div>
+
+<!-- Three.js via importmap -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ────────────────────────────────────────────────────────────────────────────
+// Scene
+// ────────────────────────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x07091a);
+document.body.appendChild(renderer.domElement);
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.01, 300);
+camera.position.set(7, 4, 9);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+
+// ────────────────────────────────────────────────────────────────────────────
+// Solenoid parameters
+// ────────────────────────────────────────────────────────────────────────────
+const R       = 1.0;    // coil radius (m)
+const L       = 4.0;    // solenoid length (m)
+const N_turns = 14;     // number of wire turns
+const SEGS    = 28;     // Biot–Savart segments per turn (accuracy)
+
+// ────────────────────────────────────────────────────────────────────────────
+// Biot–Savart: B field at point P due to the solenoid
+// Returns unnormalized B = (Bx, By, Bz)
+// ────────────────────────────────────────────────────────────────────────────
+function bField(px, py, pz) {
+  let Bx = 0, By = 0, Bz = 0;
+
+  for (let n = 0; n < N_turns; n++) {
+    const z0 = -L / 2 + (n + 0.5) * L / N_turns;   // centre of this loop
+
+    for (let s = 0; s < SEGS; s++) {
+      const phi     = (s       / SEGS) * 2 * Math.PI;
+      const phiNext = ((s + 1) / SEGS) * 2 * Math.PI;
+      const phiMid  = (phi + phiNext) * 0.5;
+      const dPhi    = phiNext - phi;
+
+      // current element dl  (tangent × arc-length)
+      const dlx = -R * Math.sin(phiMid) * dPhi;
+      const dly =  R * Math.cos(phiMid) * dPhi;
+      // dlz = 0
+
+      // displacement r = P − source
+      const rx = px - R * Math.cos(phiMid);
+      const ry = py - R * Math.sin(phiMid);
+      const rz = pz - z0;
+
+      const r2 = rx*rx + ry*ry + rz*rz;
+      if (r2 < 1e-7) continue;
+      const r3 = r2 * Math.sqrt(r2);
+
+      // dB ∝ dl × r / |r|³
+      Bx += ( dly * rz           ) / r3;
+      By += (-dlx * rz           ) / r3;
+      Bz += ( dlx * ry - dly * rx) / r3;
+    }
+  }
+  return { x: Bx, y: By, z: Bz };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// RK-4 field-line integrator
+// ────────────────────────────────────────────────────────────────────────────
+function rkStep(x, y, z, h) {
+  function norm(b) {
+    const m = Math.sqrt(b.x*b.x + b.y*b.y + b.z*b.z);
+    return m < 1e-12 ? null : { x: b.x/m, y: b.y/m, z: b.z/m };
+  }
+
+  const k1 = norm(bField(x, y, z));                              if (!k1) return null;
+  const k2 = norm(bField(x+.5*h*k1.x, y+.5*h*k1.y, z+.5*h*k1.z)); if (!k2) return null;
+  const k3 = norm(bField(x+.5*h*k2.x, y+.5*h*k2.y, z+.5*h*k2.z)); if (!k3) return null;
+  const k4 = norm(bField(x+   h*k3.x, y+   h*k3.y, z+   h*k3.z)); if (!k4) return null;
+
+  return {
+    x: x + h*(k1.x + 2*k2.x + 2*k3.x + k4.x)/6,
+    y: y + h*(k1.y + 2*k2.y + 2*k3.y + k4.y)/6,
+    z: z + h*(k1.z + 2*k2.z + 2*k3.z + k4.z)/6,
+  };
+}
+
+function traceLine(x0, y0, z0, maxSteps, h) {
+  const pts = [new THREE.Vector3(x0, y0, z0)];
+  let x = x0, y = y0, z = z0;
+
+  for (let i = 0; i < maxSteps; i++) {
+    const next = rkStep(x, y, z, h);
+    if (!next) break;
+    x = next.x; y = next.y; z = next.z;
+    pts.push(new THREE.Vector3(x, y, z));
+    if (Math.sqrt(x*x + y*y) > 8 || Math.abs(z) > 8) break;
+  }
+  return pts;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Solenoid wire + body
+// ────────────────────────────────────────────────────────────────────────────
+function addSolenoid() {
+  // ── 3-D tube wire ──────────────────────────────────────────────────────────
+  const wirePts = [];
+  const totalSeg = N_turns * 120;
+  for (let i = 0; i <= totalSeg; i++) {
+    const t   = i / totalSeg;
+    const phi = t * N_turns * 2 * Math.PI;
+    wirePts.push(new THREE.Vector3(
+      R * Math.cos(phi),
+      R * Math.sin(phi),
+      -L/2 + t * L
+    ));
+  }
+  const helix   = new THREE.CatmullRomCurve3(wirePts);
+  const tubeGeo = new THREE.TubeGeometry(helix, N_turns * 80, 0.045, 10, false);
+  const tubeMat = new THREE.MeshStandardMaterial({
+    color:     0xcc6600,   // copper base
+    metalness: 0.9,
+    roughness: 0.25,
+    envMapIntensity: 1.0,
+  });
+  scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+  // Transparent cylinder shell
+  const cylGeo = new THREE.CylinderGeometry(R, R, L, 64, 1, true);
+  cylGeo.rotateX(Math.PI / 2);
+  scene.add(new THREE.Mesh(cylGeo,
+    new THREE.MeshBasicMaterial({ color: 0x1133aa, transparent: true, opacity: 0.07, side: THREE.DoubleSide })
+  ));
+
+  // End-cap rings
+  for (const zEnd of [-L/2, L/2]) {
+    const ring = new THREE.RingGeometry(0, R, 64);
+    ring.rotateX(Math.PI / 2);
+    ring.translate(0, 0, zEnd);
+    scene.add(new THREE.Mesh(ring,
+      new THREE.MeshBasicMaterial({ color: 0x2244cc, transparent: true, opacity: 0.10, side: THREE.DoubleSide })
+    ));
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Magnetic axis + pole labels (N / S)
+// ────────────────────────────────────────────────────────────────────────────
+function addAxis() {
+  // Arrow along +z
+  scene.add(new THREE.ArrowHelper(
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(0, 0, -L/2 - 0.4),
+    L + 0.8, 0x00e5cc, 0.28, 0.16
+  ));
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Ground grid
+// ────────────────────────────────────────────────────────────────────────────
+function addGrid() {
+  const g = new THREE.GridHelper(20, 24, 0x0d1530, 0x0d1530);
+  g.position.y = -2.8;
+  scene.add(g);
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Arrow cones sprinkled along a line for direction sense
+// ────────────────────────────────────────────────────────────────────────────
+function addDirectionCones(pts, color, spacing = 18) {
+  const coneGeo = new THREE.ConeGeometry(0.04, 0.14, 8);
+  const coneMat = new THREE.MeshBasicMaterial({ color });
+  for (let i = spacing; i < pts.length - 1; i += spacing) {
+    const dir = pts[i + 1].clone().sub(pts[i - 1]).normalize();
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.copy(pts[i]);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    scene.add(cone);
+  }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Build all field lines (async so the browser stays responsive)
+// ────────────────────────────────────────────────────────────────────────────
+async function buildFieldLines() {
+  // ── Seed definitions ──────────────────────────────────────────────────────
+  const seeds = [];
+
+  // Interior: 3 radial rings
+  const innerCfg = [
+    { r: 0.18, n: 4 },
+    { r: 0.50, n: 7 },
+    { r: 0.82, n: 9 },
+  ];
+  for (const { r, n } of innerCfg)
+    for (let i = 0; i < n; i++)
+      seeds.push({ x: r*Math.cos(i/n*2*Math.PI), y: r*Math.sin(i/n*2*Math.PI), z: 0, inside: true });
+
+  // Exterior: 3 radial rings
+  const outerCfg = [
+    { r: R * 1.35, n: 8 },
+    { r: R * 2.00, n: 6 },
+    { r: R * 3.20, n: 4 },
+  ];
+  for (const { r, n } of outerCfg)
+    for (let i = 0; i < n; i++)
+      seeds.push({ x: r*Math.cos(i/n*2*Math.PI), y: r*Math.sin(i/n*2*Math.PI), z: 0, inside: false });
+
+  const total = seeds.length;
+  const barEl = document.getElementById('bar');
+  const pctEl = document.getElementById('pct');
+
+  // ── Trace each seed ───────────────────────────────────────────────────────
+  for (let si = 0; si < total; si++) {
+    const s = seeds[si];
+    const h        = s.inside ? 0.045 : 0.07;
+    const maxSteps = s.inside ? 420   : 320;
+
+    const fwd = traceLine(s.x, s.y, s.z, maxSteps,  h);
+    const bwd = traceLine(s.x, s.y, s.z, maxSteps, -h);
+    bwd.reverse();
+
+    const all = [...bwd, ...fwd.slice(1)];
+    if (all.length < 3) continue;
+
+    // Color: interior → blue/cyan family  |  exterior → orange/red family
+    let color;
+    if (s.inside) {
+      const t = si / total;
+      color = new THREE.Color().setHSL(0.62 - t * 0.08, 1.0, 0.62);
+    } else {
+      const t = (si - innerCfg.reduce((a,c)=>a+c.n,0)) / (total - innerCfg.reduce((a,c)=>a+c.n,0));
+      color = new THREE.Color().setHSL(0.07 - t * 0.04, 1.0, 0.58);
+    }
+
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(all),
+      new THREE.LineBasicMaterial({ color })
+    ));
+
+    // Directional arrows on interior lines only (avoid visual noise outside)
+    if (s.inside) addDirectionCones(all, color, 20);
+
+    // Progress bar
+    const pct = Math.round((si + 1) / total * 100);
+    barEl.style.width = pct + '%';
+    pctEl.textContent = pct + ' %';
+
+    // Yield every few lines so the render loop can tick
+    if (si % 4 === 3) await new Promise(r => setTimeout(r, 0));
+  }
+
+  // Done — show UI
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('hud').style.display     = 'block';
+  document.getElementById('legend').style.display  = 'block';
+  document.getElementById('physics').style.display = 'block';
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Ambient + directional light (for any shaded objects)
+// ────────────────────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x303050, 3));
+const dLight = new THREE.DirectionalLight(0xffffff, 1);
+dLight.position.set(5, 8, 5);
+scene.add(dLight);
+
+// ────────────────────────────────────────────────────────────────────────────
+// Assemble scene
+// ────────────────────────────────────────────────────────────────────────────
+addGrid();
+addSolenoid();
+addAxis();
+buildFieldLines();  // async — doesn't block
+
+// ────────────────────────────────────────────────────────────────────────────
+// Render loop
+// ────────────────────────────────────────────────────────────────────────────
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Resize
+// ────────────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
